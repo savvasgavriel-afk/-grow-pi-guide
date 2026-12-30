@@ -21,7 +21,7 @@ app.use(express.json({ limit: "8kb" }));
 
 app.use((req, res, next) => {
   const origin = req.get("origin");
-  if (origin && origin !== SITE_ORIGIN) {
+  if ((req.method === "POST" && origin !== SITE_ORIGIN) || (origin && origin !== SITE_ORIGIN)) {
     return res.status(403).json({ error: "Origin not allowed." });
   }
   if (origin) {
