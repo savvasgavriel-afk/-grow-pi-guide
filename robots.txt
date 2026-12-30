@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://savvasgavriel-afk.github.io/-grow-pi-guide/sitemap.xml
