@@ -37,6 +37,14 @@ app.use((req, res, next) => {
   next();
 });
 
+// Cookie parsing is deliberately limited to this one session cookie.
+app.use((req, _res, next) => {
+  const raw = req.headers.cookie || "";
+  const match = raw.split(";").map(v => v.trim()).find(v => v.startsWith(COOKIE_NAME + "="));
+  req.cookies = match ? { [COOKIE_NAME]: decodeURIComponent(match.slice(COOKIE_NAME.length + 1)) } : {};
+  next();
+});
+
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
@@ -117,14 +125,6 @@ app.post("/api/logout", (req, res) => {
 });
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
-
-// Cookie parsing is deliberately limited to this one session cookie.
-app.use((req, _res, next) => {
-  const raw = req.headers.cookie || "";
-  const match = raw.split(";").map(v => v.trim()).find(v => v.startsWith(COOKIE_NAME + "="));
-  req.cookies = match ? { [COOKIE_NAME]: decodeURIComponent(match.slice(COOKIE_NAME.length + 1)) } : {};
-  next();
-});
 
 app.listen(PORT, () => {
   console.log(`Grow Pi Guide auth backend listening on ${PORT}`);
