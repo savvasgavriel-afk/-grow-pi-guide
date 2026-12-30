@@ -1,18 +1,21 @@
 # Grow Pi Guide
 
-A static, responsive starter for an independent Pi ecosystem directory.
+Independent Pi ecosystem directory using Cloudflare Workers Static Assets.
 
-## Current scope
-- Responsive landing page and category filters
-- Search field UI and honest empty state (no fabricated app listings or ratings)
-- Privacy and Terms pages
-- No Pi SDK, account system, payments, ratings backend, or Mainnet integration yet
+## Cloudflare deployment
+Connect this repository through **Create application → From Git repository**.
+- Project name: `grow-pi-guide`
+- Build command: leave blank
+- Deploy command: `npx wrangler deploy`
+- Static site files are in `site/`; `wrangler.jsonc` configures the Worker and assets.
 
-## Deploy
-Upload the contents of this folder to the existing Netlify site using the site's normal manual deploy workflow. Do not upload `validation-key.txt` or any private credentials to a public repository.
+## Pi Mainnet authentication
+The Worker provides `POST /api/auth/pi`, which verifies the Pi SDK access token with Pi Platform API `/v2/me`, and `GET /api/session` and `POST /api/logout`. It does not request payment scope or handle payments.
 
-## Next development steps
-1. Add verified app records and sources.
-2. Add app detail pages.
-3. Add a secure backend for authenticated ratings and moderation.
-4. Integrate and test Pi SDK sign-in only after confirming current official Mainnet requirements.
+Before enabling login, add a Worker secret named `SESSION_SECRET` with at least 32 random characters in Cloudflare settings. Never commit or share the secret. The frontend Pi SDK login flow is not yet enabled; do not advertise sign-in as active until the registered Mainnet app and Pi Browser flow have been tested end-to-end.
+
+## Current limitations
+- GitHub Pages remains the existing fallback.
+- `backend/` is a reference Express starter; Cloudflare uses `worker.js`.
+- Ratings and persistent user accounts are not implemented.
+- Grow Pi Guide is independent and is not affiliated with Pi Network.
