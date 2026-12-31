@@ -15,17 +15,29 @@
 <article class="app" data-category="Commerce"><span class="tag">Commerce</span><h3>Starmax</h3><p>Loyalty and rewards platform for participating merchants.</p><a href="apps/starmax/">View details ↗</a></article>
 </div><div class="empty" id="empty">No apps match your search. Try another name or category.</div><div class="notice"><strong>Important:</strong> These entries are informational examples sourced from a third-party directory, not endorsements or guarantees by Grow Pi Guide or Pi Network. Listings, availability and Mainnet status can change. Verify the app name and URL in the official Pi Browser Ecosystem Directory before signing in, connecting a wallet or making any payment. Never share your wallet passphrase with an app.</div></section></main>
 <footer>Grow Pi Guide is an independent community project and is not affiliated with or endorsed by Pi Network.<br><a href="privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Service</a> · <a href="mailto:savvasgavriel@hotmail.com">Contact</a></footer>
+<section class="pi-auth" aria-labelledby="piHeading"><h2 id="piHeading">Pi Member Sign-In</h2><p id="piStatus" role="status">Sign in securely with your Pi username. No payment permission is requested.</p><div class="actions"><button id="piSignIn" type="button" class="primary">Sign in with Pi</button><button id="piSignOut" type="button" class="secondary" hidden>Sign out</button></div></section>
 <script>
-const PI_CLIENT_ID = "uN37F4Yt5qWGYpSyG1a7I8yMiLN02C-qZSF9E-N";
-const PI_REDIRECT_URI = "https://grow-pi-guide.savvasgavriel.workers.dev/signin/callback";
 (async()=>{
- const button=document.getElementById("piSignIn"), userLabel=document.getElementById("piUser");
- try { const r=await fetch("/api/session"); if(r.ok){const d=await r.json();userLabel.textContent=d.user?.username ? "Signed in as "+d.user.username : "Signed in";button.textContent="Sign out";button.onclick=async()=>{await fetch("/api/logout",{method:"POST"});location.reload()};return;} } catch {}
- button.addEventListener("click", async()=>{
-  if(!window.Pi || typeof window.Pi.signIn!=="function"){alert("Open Grow Pi Guide inside Pi Browser and try again.");return;}
-  try { await window.Pi.init({version:"2.0"}); const state=Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,"0")).join(""); sessionStorage.setItem("pi_oauth_state",state); window.Pi.signIn({clientId:PI_CLIENT_ID,redirectUri:PI_REDIRECT_URI,scopes:["username"],state}); }
-  catch(e){alert("Could not start Pi Sign-In: "+(e?.message||"Please try again."));}
+ const button=document.getElementById("piSignIn"), signOut=document.getElementById("piSignOut"), status=document.getElementById("piStatus");
+ if(!button||!status)return;
+ try { const r=await fetch("/api/session",{credentials:"same-origin",cache:"no-store"}); if(r.ok){const d=await r.json();status.textContent="Signed in as "+d.user.username+".";button.hidden=true;signOut.hidden=false;} } catch {}
+ button.addEventListener("click",async()=>{
+  if(!window.Pi||typeof window.Pi.authenticate!=="function"){status.textContent="Pi SDK is unavailable. Open this page inside Pi Browser.";return;}
+  button.disabled=true;status.textContent="Connecting to Pi…";
+  try{
+   await window.Pi.init({version:"2.0",sandbox:false});
+   const result=await window.Pi.authenticate(["username"],()=>{});
+   const accessToken=result?.[1];
+   if(typeof accessToken!=="string"||!accessToken)throw new Error("Pi did not return an access token.");
+   status.textContent="Verifying your Pi account…";
+   const response=await fetch("/api/auth/pi",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessToken})});
+   const data=await response.json();
+   if(!response.ok||!data.authenticated)throw new Error(data.error||"Pi account verification failed.");
+   status.textContent="Signed in as "+data.user.username+".";
+   button.hidden=true;signOut.hidden=false;
+  }catch(error){status.textContent=error?.message||"Pi Sign-In failed. Please try again.";button.disabled=false;}
  });
+ signOut.addEventListener("click",async()=>{try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}finally{status.textContent="You are signed out.";button.hidden=false;button.disabled=false;signOut.hidden=true;}});
 })();
 </script>
 <script>(()=>{const search=document.getElementById('search'),cards=[...document.querySelectorAll('.app')],buttons=[...document.querySelectorAll('[data-category]')],count=document.getElementById('count'),empty=document.getElementById('empty');let category='All';function update(){const q=search.value.trim().toLowerCase();let shown=0;cards.forEach(card=>{const matchCategory=category==='All'||card.dataset.category===category;const matchText=card.textContent.toLowerCase().includes(q);const visible=matchCategory&&matchText;card.hidden=!visible;if(visible)shown++});count.textContent=shown+' of '+cards.length+' apps';empty.style.display=shown?'none':'block'}search.addEventListener('input',update);document.getElementById('searchForm').addEventListener('submit',e=>{e.preventDefault();update()});buttons.forEach(b=>b.addEventListener('click',()=>{category=b.dataset.category;buttons.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));update()}));update()})();</script></body></html>
