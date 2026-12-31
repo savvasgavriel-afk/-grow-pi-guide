@@ -87,6 +87,7 @@ export default {
         "Set-Cookie": SESSION_COOKIE + "=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"
       });
     }
+    if (url.pathname === "/signin/callback") return env.ASSETS.fetch(new Request(new URL("/index.html", url.origin), request));
     if (url.pathname === "/health") return json({ ok: true });
     return env.ASSETS.fetch(request);
   }
