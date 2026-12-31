@@ -22,6 +22,9 @@
  const clientId="uN37F4Yt5qWGYpSyG1a7l8yMiLN02C-qZSF9E-N";
  const redirectUri="https://grow-pi-guide.savvasgavriel.workers.dev/signin/callback";
  if(!button||!status)return;
+ if(!window.Pi){status.textContent="Open Grow Pi Guide inside Pi Browser to use Pi Sign-In.";button.disabled=true;return;}
+ try { window.Pi.init({version:"2.0"}); }
+ catch(error){ status.textContent="Pi Sign-In could not initialize. Please reload in Pi Browser."; }
  async function finishLogin(token){
   status.textContent="Verifying your Pi account…";
   const response=await fetch("/api/auth/pi",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessToken:token})});
@@ -41,13 +44,12 @@
   if(token){try{await finishLogin(token);}catch(error){status.textContent=error?.message||"Pi sign-in failed.";}return;}
   status.textContent="Pi did not return an access token. Please try again.";
  }
- try{const r=await fetch("/api/session",{credentials:"same-origin",cache:"no-store"});if(r.ok){const d=await r.json();status.textContent="Signed in as "+d.user.username+".";button.hidden=true;signOut.hidden=false;}}catch{}
+ try{const r=await fetch("/api/session",{credentials:"same-origin",cache:"no-store"});if(r.ok){const d=await r.json();if(d.authenticated){status.textContent="Signed in as "+d.user.username+".";button.hidden=true;signOut.hidden=false;}}}catch{}
  button.addEventListener("click",()=>{
-  const state=Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,"0")).join("");
+  const state=crypto.randomUUID();
   sessionStorage.setItem("pi_oauth_state",state);
-  const auth=new URL("https://accounts.pinet.com/oauth/authorize");
-  auth.search=new URLSearchParams({response_type:"token",client_id:clientId,redirect_uri:redirectUri,scope:"username",state}).toString();
-  location.assign(auth.toString());
+  try{window.Pi.signIn({clientId,redirectUri,scopes:["username"],state});}
+  catch(error){status.textContent=error?.message||"Could not start Pi Sign-In. Check the registered redirect URI."; }
  });
  signOut.addEventListener("click",async()=>{try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}finally{status.textContent="You are signed out.";button.hidden=false;signOut.hidden=true;}});
 })();
