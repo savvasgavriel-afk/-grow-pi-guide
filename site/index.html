@@ -18,20 +18,28 @@
 <section class="pi-auth" aria-labelledby="piHeading"><h2 id="piHeading">Pi Member Sign-In</h2><p id="piStatus" role="status">Sign in securely with your Pi username. No payment permission is requested.</p><div class="actions"><button id="piSignIn" type="button" class="primary">Sign in with Pi</button><button id="piSignOut" type="button" class="secondary" hidden>Sign out</button></div></section>
 <script>
 (async()=>{
- const button=document.getElementById("piSignInTop"), signOut=document.getElementById("piSignOut"), status=document.getElementById("piStatus");
+ const button=document.getElementById("piSignInTop");
+ const status=document.getElementById("piUser");
  const clientId="uN37F4Yt5qWGYpSyG1a7l8yMiLN02C-qZSF9E-N";
  const redirectUri="https://grow-pi-guide.savvasgavriel.workers.dev/signin/callback";
  if(!button||!status)return;
- if(!window.Pi){status.textContent="Open Grow Pi Guide inside Pi Browser to use Pi Sign-In.";button.disabled=true;return;}
- try { window.Pi.init({version:"2.0"}); }
- catch(error){ status.textContent="Pi Sign-In could not initialize. Please reload in Pi Browser."; }
+ button.addEventListener("click",startSignIn);
+ if(!window.Pi){status.textContent="Open this page inside Pi Browser to sign in.";button.disabled=true;return;}
+ try { await window.Pi.init({version:"2.0"}); }
+ catch(error){status.textContent="Pi SDK could not initialize. Reload the page in Pi Browser.";button.disabled=true;return;}
+ async function startSignIn(){
+  const state=crypto.randomUUID();
+  sessionStorage.setItem("pi_oauth_state",state);
+  try { window.Pi.signIn({clientId,redirectUri,scopes:["username"],state}); }
+  catch(error){status.textContent=error?.message||"Could not start Pi Sign-In. Check the registered redirect URI.";}
+ }
  async function finishLogin(token){
   status.textContent="Verifying your Pi account…";
   const response=await fetch("/api/auth/pi",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({accessToken:token})});
   const data=await response.json();
   if(!response.ok||!data.authenticated)throw new Error(data.error||"Pi account verification failed.");
   status.textContent="Signed in as "+data.user.username+".";
-  button.hidden=true;signOut.hidden=false;
+  button.hidden=true;
  }
  if(location.pathname==="/signin/callback"){
   const params=new URLSearchParams(location.hash.slice(1));
@@ -40,18 +48,15 @@
   const token=params.get("access_token"), returnedState=params.get("state"), oauthError=params.get("error");
   history.replaceState(null,"",location.pathname);
   if(!expected||returnedState!==expected){status.textContent="Pi sign-in security check failed. Please start again.";return;}
-  if(oauthError){status.textContent="Pi sign-in was cancelled or could not be completed.";return;}
+  if(oauthError){status.textContent="Pi sign-in was not completed: "+oauthError;return;}
   if(token){try{await finishLogin(token);}catch(error){status.textContent=error?.message||"Pi sign-in failed.";}return;}
   status.textContent="Pi did not return an access token. Please try again.";
+  return;
  }
- try{const r=await fetch("/api/session",{credentials:"same-origin",cache:"no-store"});if(r.ok){const d=await r.json();if(d.authenticated){status.textContent="Signed in as "+d.user.username+".";button.hidden=true;signOut.hidden=false;}}}catch{}
- button.addEventListener("click",()=>{
-  const state=crypto.randomUUID();
-  sessionStorage.setItem("pi_oauth_state",state);
-  try{window.Pi.signIn({clientId,redirectUri,scopes:["username"],state});}
-  catch(error){status.textContent=error?.message||"Could not start Pi Sign-In. Check the registered redirect URI."; }
- });
- signOut.addEventListener("click",async()=>{try{await fetch("/api/logout",{method:"POST",credentials:"same-origin"})}finally{status.textContent="You are signed out.";button.hidden=false;signOut.hidden=true;}});
+ try{
+  const response=await fetch("/api/session",{credentials:"same-origin",cache:"no-store"});
+  if(response.ok){const data=await response.json();if(data.authenticated){status.textContent="Signed in as "+data.user.username+".";button.hidden=true;}}
+ }catch{}
 })();
 </script>
 <script>(()=>{const search=document.getElementById('search'),cards=[...document.querySelectorAll('.app')],buttons=[...document.querySelectorAll('[data-category]')],count=document.getElementById('count'),empty=document.getElementById('empty');let category='All';function update(){const q=search.value.trim().toLowerCase();let shown=0;cards.forEach(card=>{const matchCategory=category==='All'||card.dataset.category===category;const matchText=card.textContent.toLowerCase().includes(q);const visible=matchCategory&&matchText;card.hidden=!visible;if(visible)shown++});count.textContent=shown+' of '+cards.length+' apps';empty.style.display=shown?'none':'block'}search.addEventListener('input',update);document.getElementById('searchForm').addEventListener('submit',e=>{e.preventDefault();update()});buttons.forEach(b=>b.addEventListener('click',()=>{category=b.dataset.category;buttons.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));update()}));update()})();</script></body></html>
