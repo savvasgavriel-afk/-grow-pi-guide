@@ -68,8 +68,9 @@ export default {
           signal: AbortSignal.timeout(10000)
         });
         if (!response.ok) return json({ error: "Pi authentication could not be verified." }, 401);
-        const user = await response.json();
-        if (typeof user.uid !== "string" || typeof user.username !== "string") return json({ error: "Pi returned an incomplete user profile." }, 401);
+        const payload = await response.json();
+        const user = payload?.user;
+        if (typeof user?.uid !== "string" || typeof user?.username !== "string") return json({ error: "Pi returned an incomplete user profile." }, 401);
         const session = await createSession(user, env.SESSION_SECRET);
         return json({ authenticated: true, user: { username: user.username } }, 200, {
           "Set-Cookie": SESSION_COOKIE + "=" + encodeURIComponent(session) + "; Path=/; Max-Age=" + SESSION_TTL + "; HttpOnly; Secure; SameSite=Lax"
