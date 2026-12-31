@@ -69,7 +69,7 @@ export default {
         });
         if (!response.ok) return json({ error: "Pi authentication could not be verified." }, 401);
         const payload = await response.json();
-        const user = payload?.user;
+        const user = payload?.user || payload;
         if (typeof user?.uid !== "string" || typeof user?.username !== "string") return json({ error: "Pi returned an incomplete user profile." }, 401);
         const session = await createSession(user, env.SESSION_SECRET);
         return json({ authenticated: true, user: { username: user.username } }, 200, {
